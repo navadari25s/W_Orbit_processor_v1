@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ray of Light Processor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,500;1,400;1,600&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root{
+    --bg: #0c0a13;
+    --bg-panel: #15121e;
+    --bg-panel-2: #1b1728;
+    --line: #2b2540;
+    --text: #ece7f5;
+    --text-dim: #9c93b3;
+    --accent: #b9aee0;
+    --accent-glow: #e8b869;
+    --danger: #e0958a;
+  }
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse 900px 500px at 20% -10%, rgba(185,174,224,0.14), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 90% 10%, rgba(232,184,105,0.08), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap{ max-width: 760px; margin: 0 auto; padding: 64px 24px 120px; }
+
+  /* ---------- Hero / signature ---------- */
+  .hero{ margin-bottom: 56px; }
+  .eyebrow{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .eyebrow::before{
+    content:''; width: 22px; height: 1px; background: var(--accent);
+    display:inline-block;
+  }
+  h1{
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: clamp(36px, 6vw, 56px);
+    margin: 14px 0 10px;
+    letter-spacing: -0.01em;
+    background: linear-gradient(100deg, var(--text) 30%, var(--accent) 65%, var(--accent-glow) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .tagline{ color: var(--text-dim); font-size: 15px; max-width: 52ch; }
+
+  /* Signature: animated light-ray waveform */
+  .ray{ position: relative; height: 92px; margin: 34px 0 8px; }
+  .ray svg{ width: 100%; height: 100%; display:block; }
+  .ray .beam{
+    stroke: url(#rayGradient);
+    stroke-width: 1.4;
+    fill: none;
+    opacity: 0.85;
+    filter: drop-shadow(0 0 6px rgba(232,184,105,0.35));
+    animation: drift 9s ease-in-out infinite;
+  }
+  .ray .beam.b2{ opacity: 0.4; animation-duration: 13s; animation-direction: reverse; }
+  .ray .beam.b3{ opacity: 0.22; animation-duration: 17s; }
+  @keyframes drift{
+    0%,100%{ transform: translateY(0) scaleY(1); }
+    50%{ transform: translateY(-4px) scaleY(1.15); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .ray .beam{ animation: none; }
+  }
+
+  /* ---------- Panels ---------- */
+  .panel{
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px;
+    margin-bottom: 22px;
+  }
+
+  .dropzone{
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 34px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color: var(--accent);
+    background: rgba(185,174,224,0.05);
+  }
+  .dropzone input{ display:none; }
+  .dropzone .dz-title{ font-size: 15px; margin-bottom: 4px; }
+  .dropzone .dz-sub{ font-size: 12.5px; color: var(--text-dim); font-family:'JetBrains Mono',monospace; }
+  .file-name{
+    margin-top: 14px; font-family:'JetBrains Mono',monospace; font-size: 13px; color: var(--accent-glow);
+    word-break: break-all;
+  }
+
+  button.primary{
+    margin-top: 20px;
+    width: 100%;
+    background: linear-gradient(100deg, var(--accent) 0%, var(--accent-glow) 100%);
+    color: #16111f;
+    border: none;
+    border-radius: 9px;
+    padding: 14px 20px;
+    font-family:'Space Grotesk', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+  }
+  button.primary:hover:not(:disabled){ transform: translateY(-1px); box-shadow: 0 8px 24px rgba(185,174,224,0.18); }
+  button.primary:disabled{ opacity: .45; cursor: not-allowed; }
+  button.primary:focus-visible, .dropzone:focus-visible, a.dl:focus-visible, button.secondary:focus-visible{
+    outline: 2px solid var(--accent-glow); outline-offset: 2px;
+  }
+
+  button.secondary{
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  button.secondary:hover{ border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- Log ---------- */
+  .log{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+    line-height: 1.7;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .log .ok{ color: var(--accent-glow); }
+  .log .err{ color: var(--danger); }
+
+  /* ---------- Layers ---------- */
+  .layers-head{ display:flex; align-items: baseline; justify-content: space-between; margin: 44px 0 18px; }
+  .layers-head h2{
+    font-family:'Fraunces', serif; font-weight: 500; font-style: normal; font-size: 22px; margin: 0;
+  }
+  .layer{
+    display:flex; flex-direction: column; gap: 10px;
+    padding: 20px 22px;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    margin-bottom: 14px;
+  }
+  .layer.mix{ border-color: rgba(232,184,105,0.4); background: var(--bg-panel-2); }
+  .layer-top{ display:flex; align-items:center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .layer-name{ font-weight: 600; font-size: 14.5px; }
+  .layer-desc{ color: var(--text-dim); font-size: 12.5px; }
+  .layer audio{ width: 100%; height: 34px; }
+  .layer-actions{ display:flex; gap:10px; }
+  a.dl{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+  }
+  a.dl:hover{ border-bottom-color: var(--accent); }
+
+  .download-all{ margin-top: 8px; }
+
+  footer{
+    margin-top: 60px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    display:flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="eyebrow">procesador de audio ambiental</div>
+    <h1>Ray of Light</h1>
+    <p class="tagline">
+      Cuatro capas atmosféricas generadas a partir de un solo sample:
+      fantasma, atmósfera, reverse&nbsp;reverb&nbsp;swell y una mezcla combinada.
+      Todo corre en tu navegador — nada se sube a ningún servidor.
+    </p>
+
+    <div class="ray" aria-hidden="true">
+      <svg viewBox="0 0 700 92" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="rayGradient" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#b9aee0"/>
+            <stop offset="55%" stop-color="#e8b869"/>
+            <stop offset="100%" stop-color="#b9aee0"/>
+          </linearGradient>
+        </defs>
+        <path class="beam b1" d="M0,46 C 80,20 140,72 220,46 S 360,18 440,46 S 580,74 700,46"/>
+        <path class="beam b2" d="M0,50 C 90,30 150,66 230,50 S 370,26 450,50 S 590,68 700,50"/>
+        <path class="beam b3" d="M0,42 C 100,58 160,28 240,42 S 380,60 460,42 S 600,26 700,42"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Subir archivo de audio">
+      <input type="file" id="fileInput" accept="audio/*">
+      <div class="dz-title">Arrastrá tu sample acá, o hacé clic para elegir un archivo</div>
+      <div class="dz-sub">wav / mp3 / flac / ogg — se convierte internamente a estéreo</div>
+      <div class="file-name" id="fileName"></div>
+    </div>
+    <button class="primary" id="processBtn" disabled>Procesar audio</button>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div id="layersSection" class="hidden">
+    <div class="layers-head">
+      <h2>Capas generadas</h2>
+      <button class="secondary" id="downloadAllBtn">descargar todo (.zip)</button>
+    </div>
+    <div id="layersList"></div>
+  </div>
+
+  <footer>
+    <span>motor DSP: Web Audio API — 100% en el navegador</span>
+    <span>inspirado en la cadena de efectos "Ray of Light" (William Orbit)</span>
+  </footer>
+</div>
+
+<script>
+/* =============================================================================
+ * Ray of Light Processor — versión web (100% client-side, Web Audio API)
+ * =============================================================================
+ * Replica el espíritu de la cadena de efectos original (pedalboard + librosa):
+ * capa ghost, capa atmósfera y reverse reverb swell, más la mezcla combinada.
+ * El pitch-shift y el time-stretch se implementan con un algoritmo granular
+ * (overlap-add) propio, probado de forma aislada antes de integrarlo acá, para
+ * no depender de librerías externas frágiles en la parte más delicada del DSP.
+ * Solo se usa una dependencia externa (JSZip, vía CDN) para armar el .zip final.
+ * ===========================================================================*/
+
+// ---------------------------------------------------------------------------
+// Utilidades numéricas puras (sin Web Audio) — pitch shift / time stretch
+// ---------------------------------------------------------------------------
+
+function hannWindow(n) {
+  const w = new Float32Array(n);
+  for (let i = 0; i < n; i++) w[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / Math.max(1, n - 1));
+  return w;
+}
+
+/** Time-stretch granular (overlap-add). factor>1 = más largo, factor<1 = más corto. Preserva el tono. */
+function grainTimeStretch(input, factor, grainSize = 4096, overlap = 4) {
+  const n = input.length;
+  if (n === 0) return new Float32Array(0);
+  let gs = grainSize;
+  if (n < gs) gs = Math.max(64, Math.pow(2, Math.floor(Math.log2(Math.max(2, n)))));
+  const hopOut = Math.max(1, Math.floor(gs / overlap));
+  const hopIn = Math.max(1, Math.round(hopOut / factor));
+  const win = hannWindow(gs);
+  const targetLen = Math.max(1, Math.round(n * factor));
+  const outLen = targetLen + gs;
+  const out = new Float32Array(outLen);
+  const weight = new Float32Array(outLen);
+
+  let inPos = 0, outPos = 0;
+  while (inPos < n && outPos < outLen - gs) {
+    const end = Math.min(inPos + gs, n);
+    const len = end - inPos;
+    for (let i = 0; i < len; i++) {
+      const w = win[i];
+      out[outPos + i] += input[inPos + i] * w;
+      weight[outPos + i] += w;
+    }
+    inPos += hopIn;
+    outPos += hopOut;
+  }
+  const result = new Float32Array(targetLen);
+  for (let i = 0; i < targetLen; i++) {
+    result[i] = weight[i] > 1e-6 ? out[i] / weight[i] : out[i];
+  }
+  return result;
+}
+
+function resampleLinear(input, ratio) {
+  const outLen = Math.max(1, Math.floor(input.length / ratio));
+  const out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const srcIdx = i * ratio;
+    const i0 = Math.floor(srcIdx);
+    const i1 = Math.min(i0 + 1, input.length - 1);
+    const frac = srcIdx - i0;
+    out[i] = input[i0] * (1 - frac) + (input[i1] || 0) * frac;
+  }
+  return out;
+}
+
+/** Pitch shift preservando duración: resample (cambia tono+duración) + time-stretch (restaura duración). */
+function pitchShiftBuffer(input, semitones) {
+  const ratio = Math.pow(2, semitones / 12);
+  const resampled = resampleLinear(input, ratio);
+  return grainTimeStretch(resampled, ratio);
+}
+
+function reverseArray(a) {
+  const out = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) out[i] = a[a.length - 1 - i];
+  return out;
+}
+
+function padTo(a, n) {
+  if (a.length >= n) return a.subarray(0, n);
+  const out = new Float32Array(n);
+  out.set(a);
+  return out;
+}
+
+function scaleArray(a, gain) {
+  const out = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) out[i] = a[i] * gain;
+  return out;
+}
+
+function dbToGain(db) { return Math.pow(10, db / 20); }
+
+function normalizeIfClipping(channels, ceiling = 0.95) {
+  let peak = 0;
+  for (const ch of channels) for (const v of ch) peak = Math.max(peak, Math.abs(v));
+  if (peak > ceiling) {
+    const g = ceiling / peak;
+    return channels.map(ch => scaleArray(ch, g));
+  }
+  return channels;
+}
+
+// ---------------------------------------------------------------------------
+// Subgrafos de efectos (Web Audio API)
+// ---------------------------------------------------------------------------
+
+function createChorus(ctx, { rateHz = 0.25, depthMs = 8, baseDelayMs = 15, mix = 0.3 }) {
+  const input = ctx.createGain();
+  const output = ctx.createGain();
+  const dry = ctx.createGain(); dry.gain.value = 1 - mix;
+  const wet = ctx.createGain(); wet.gain.value = mix;
+  const delay = ctx.createDelay(1.0);
+  delay.delayTime.value = baseDelayMs / 1000;
+  const lfo = ctx.createOscillator(); lfo.frequency.value = rateHz;
+  const lfoGain = ctx.createGain(); lfoGain.gain.value = depthMs / 1000;
+  lfo.connect(lfoGain); lfoGain.connect(delay.delayTime);
+  lfo.start(0);
+  input.connect(dry); dry.connect(output);
+  input.connect(delay); delay.connect(wet); wet.connect(output);
+  return { input, output };
+}
+
+function createPhaser(ctx, { rateHz = 0.1, depth = 0.45, baseFreq = 800, stages = 4, feedback = 0.3, mix = 0.25 }) {
+  const input = ctx.createGain();
+  const output = ctx.createGain();
+  const dry = ctx.createGain(); dry.gain.value = 1 - mix;
+  const wet = ctx.createGain(); wet.gain.value = mix;
+  const sum = ctx.createGain();
+  const fbGain = ctx.createGain(); fbGain.gain.value = feedback;
+  const fbDelay = ctx.createDelay(0.05); fbDelay.delayTime.value = 0.0008; // rompe el ciclo de forma segura
+
+  input.connect(sum);
+  fbDelay.connect(fbGain); fbGain.connect(sum);
+
+  let node = sum;
+  for (let i = 0; i < stages; i++) {
+    const ap = ctx.createBiquadFilter();
+    ap.type = 'allpass';
+    ap.frequency.value = baseFreq;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = rateHz;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = baseFreq * depth;
+    lfo.connect(lfoGain); lfoGain.connect(ap.frequency);
+    lfo.start(0);
+    node.connect(ap);
+    node = ap;
+  }
+  node.connect(fbDelay);
+  node.connect(wet); wet.connect(output);
+  input.connect(dry); dry.connect(output);
+  return { input, output };
+}
+
+function createDelayEffect(ctx, { delaySeconds = 0.375, feedback = 0.4, mix = 0.25 }) {
+  const input = ctx.createGain();
+  const output = ctx.createGain();
+  const dry = ctx.createGain(); dry.gain.value = 1 - mix;
+  const wet = ctx.createGain(); wet.gain.value = mix;
+  const delay = ctx.createDelay(Math.max(1, delaySeconds + 0.2));
+  delay.delayTime.value = delaySeconds;
+  const fb = ctx.createGain(); fb.gain.value = feedback;
+  input.connect(dry); dry.connect(output);
+  input.connect(delay);
+  delay.connect(fb); fb.connect(delay);
+  delay.connect(wet); wet.connect(output);
+  return { input, output };
+}
+
+function buildSyntheticImpulse(ctx, durationSec, damping) {
+  const sr = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(sr * durationSec));
+  const impulse = ctx.createBuffer(2, length, sr);
+  const decayPower = 1 + damping * 6;
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const envelope = Math.pow(1 - t, decayPower);
+      data[i] = (Math.random() * 2 - 1) * envelope;
+    }
+  }
+  return impulse;
+}
+
+function createReverb(ctx, { roomSize = 0.8, damping = 0.3, wetLevel = 0.5, dryLevel = 0.5, durationSec }) {
+  const input = ctx.createGain();
+  const output = ctx.createGain();
+  const dry = ctx.createGain(); dry.gain.value = dryLevel;
+  const wet = ctx.createGain(); wet.gain.value = wetLevel;
+  const convolver = ctx.createConvolver();
+  convolver.buffer = buildSyntheticImpulse(ctx, durationSec || (1 + roomSize * 4), damping);
+  input.connect(dry); dry.connect(output);
+  input.connect(convolver); convolver.connect(wet); wet.connect(output);
+  return { input, output };
+}
+
+// ---------------------------------------------------------------------------
+// Render offline de una cadena de efectos
+// ---------------------------------------------------------------------------
+
+async function renderChain(L, R, sampleRate, tailSeconds, buildFn) {
+  const length = L.length + Math.floor(tailSeconds * sampleRate);
+  const offlineCtx = new OfflineAudioContext(2, length, sampleRate);
+  const buffer = offlineCtx.createBuffer(2, L.length, sampleRate);
+  buffer.copyToChannel(L, 0);
+  buffer.copyToChannel(R, 1);
+  const source = offlineCtx.createBufferSource();
+  source.buffer = buffer;
+  const outputNode = buildFn(offlineCtx, source);
+  outputNode.connect(offlineCtx.destination);
+  source.start(0);
+  const rendered = await offlineCtx.startRendering();
+  return [rendered.getChannelData(0).slice(), rendered.getChannelData(1).slice()];
+}
+
+// ---------------------------------------------------------------------------
+// Capas (mismo diseño de la cadena original)
+// ---------------------------------------------------------------------------
+
+async function makeGhostLayer(L, R, sr, log) {
+  log('Generando capa ghost (pitch -12, chorus, phaser, delay, reverb)...');
+  const pL = pitchShiftBuffer(L, -12);
+  const pR = pitchShiftBuffer(R, -12);
+  const n = Math.max(pL.length, pR.length);
+  const [outL, outR] = await renderChain(padTo(pL, n), padTo(pR, n), sr, 6, (ctx, source) => {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+    const chorus = createChorus(ctx, { rateHz: 0.25, depthMs: 7, baseDelayMs: 15, mix: 0.3 });
+    const phaser = createPhaser(ctx, { rateHz: 0.1, depth: 0.45, baseFreq: 800, feedback: 0.3, mix: 0.25 });
+    const delayFx = createDelayEffect(ctx, { delaySeconds: 0.375, feedback: 0.4, mix: 0.25 });
+    const reverb = createReverb(ctx, { roomSize: 0.9, damping: 0.3, wetLevel: 0.55, dryLevel: 0.45, durationSec: 4.5 });
+    source.connect(lp);
+    lp.connect(chorus.input);
+    chorus.output.connect(phaser.input);
+    phaser.output.connect(delayFx.input);
+    delayFx.output.connect(reverb.input);
+    return reverb.output;
+  });
+  const g = dbToGain(-9);
+  return [scaleArray(outL, g), scaleArray(outR, g)];
+}
+
+async function makeAtmosphereLayer(L, R, sr, log) {
+  log('Generando capa atmosphere (invertido, x2 duración, pitch -2, filtros, reverb larga)...');
+  const revL = reverseArray(L), revR = reverseArray(R);
+  const stL = grainTimeStretch(revL, 2.0), stR = grainTimeStretch(revR, 2.0);
+  const n1 = Math.max(stL.length, stR.length);
+  const psL = pitchShiftBuffer(padTo(stL, n1), -2);
+  const psR = pitchShiftBuffer(padTo(stR, n1), -2);
+  const n2 = Math.max(psL.length, psR.length);
+  const [outL, outR] = await renderChain(padTo(psL, n2), padTo(psR, n2), sr, 6, (ctx, source) => {
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 80;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3500;
+    const reverb = createReverb(ctx, { roomSize: 0.95, damping: 0.4, wetLevel: 0.7, dryLevel: 0.3, durationSec: 5.5 });
+    source.connect(hp); hp.connect(lp); lp.connect(reverb.input);
+    return reverb.output;
+  });
+  const g = dbToGain(-6);
+  return [scaleArray(outL, g), scaleArray(outR, g)];
+}
+
+async function makeSwellLayer(L, R, sr, log) {
+  log('Generando reverse reverb swell...');
+  const revL = reverseArray(L), revR = reverseArray(R);
+  const [wetL, wetR] = await renderChain(revL, revR, sr, 5, (ctx, source) => {
+    const reverb = createReverb(ctx, { roomSize: 0.85, damping: 0.25, wetLevel: 0.9, dryLevel: 0.0, durationSec: 4 });
+    source.connect(reverb.input);
+    return reverb.output;
+  });
+  const swellL = reverseArray(wetL), swellR = reverseArray(wetR);
+  const g = dbToGain(-4);
+  return [scaleArray(swellL, g), scaleArray(swellR, g)];
+}
+
+// ---------------------------------------------------------------------------
+// Codificación WAV (16-bit PCM) en memoria
+// ---------------------------------------------------------------------------
+
+function encodeWav(L, R, sampleRate) {
+  const numFrames = L.length;
+  const numChannels = 2;
+  const bytesPerSample = 2;
+  const blockAlign = numChannels * bytesPerSample;
+  const dataSize = numFrames * blockAlign;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+
+  function writeStr(offset, str) {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  }
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * blockAlign, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  let offset = 44;
+  for (let i = 0; i < numFrames; i++) {
+    const l = Math.max(-1, Math.min(1, L[i]));
+    const r = Math.max(-1, Math.min(1, R[i]));
+    view.setInt16(offset, l < 0 ? l * 0x8000 : l * 0x7fff, true); offset += 2;
+    view.setInt16(offset, r < 0 ? r * 0x8000 : r * 0x7fff, true); offset += 2;
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+// ---------------------------------------------------------------------------
+// UI
+// ---------------------------------------------------------------------------
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileNameEl = document.getElementById('fileName');
+const processBtn = document.getElementById('processBtn');
+const logEl = document.getElementById('log');
+const layersSection = document.getElementById('layersSection');
+const layersList = document.getElementById('layersList');
+const downloadAllBtn = document.getElementById('downloadAllBtn');
+
+let selectedFile = null;
+let generatedFiles = []; // { name, blob, url, label }
+
+function log(msg, cls) {
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = '· ' + msg;
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+});
+['dragover', 'dragenter'].forEach(evt =>
+  dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add('drag'); })
+);
+['dragleave', 'drop'].forEach(evt =>
+  dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove('drag'); })
+);
+dropzone.addEventListener('drop', (e) => {
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) setFile(f);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) setFile(fileInput.files[0]);
+});
+
+function setFile(f) {
+  selectedFile = f;
+  fileNameEl.textContent = f.name;
+  processBtn.disabled = false;
+}
+
+processBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  processBtn.disabled = true;
+  layersSection.classList.add('hidden');
+  layersList.innerHTML = '';
+  logEl.innerHTML = '';
+  generatedFiles = [];
+
+  try {
+    await runPipeline(selectedFile);
+  } catch (err) {
+    console.error(err);
+    log('Error: ' + err.message, 'err');
+  } finally {
+    processBtn.disabled = false;
+  }
+});
+
+async function runPipeline(file) {
+  log('Decodificando audio...');
+  const arrayBuffer = await file.arrayBuffer();
+  const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer.slice(0));
+  const sr = audioBuffer.sampleRate;
+
+  let L = audioBuffer.getChannelData(0).slice();
+  let R = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1).slice() : L.slice();
+  decodeCtx.close();
+
+  log(`Cargado: ${L.length} muestras | sr=${sr}`, 'ok');
+
+  addLayer('layer1_original.wav', 'Original', 'Referencia sin procesar', L, R, sr);
+
+  const [ghostL, ghostR] = await makeGhostLayer(L, R, sr, log);
+  addLayer('layer2_ghost.wav', 'Ghost', 'Octava abajo · chorus · phaser · delay · reverb', ghostL, ghostR, sr);
+  log('Ghost listo', 'ok');
+
+  const [atmoL, atmoR] = await makeAtmosphereLayer(L, R, sr, log);
+  addLayer('layer3_atmosphere.wav', 'Atmosphere', 'Invertido · x2 duración · pitch -2 · reverb larga', atmoL, atmoR, sr);
+  log('Atmosphere listo', 'ok');
+
+  const [swellL, swellR] = await makeSwellLayer(L, R, sr, log);
+  addLayer('reverse_reverb_swell.wav', 'Reverse Reverb Swell', 'El "whoosh" clásico hacia cada nota', swellL, swellR, sr);
+  log('Reverse reverb swell listo', 'ok');
+
+  log('Generando mezcla combinada (original + ghost + atmosphere)...');
+  const n = Math.max(L.length, ghostL.length, atmoL.length);
+  let mixL = new Float32Array(n), mixR = new Float32Array(n);
+  const pO_L = padTo(L, n), pO_R = padTo(R, n);
+  const pG_L = padTo(ghostL, n), pG_R = padTo(ghostR, n);
+  const pA_L = padTo(atmoL, n), pA_R = padTo(atmoR, n);
+  for (let i = 0; i < n; i++) {
+    mixL[i] = pO_L[i] + pG_L[i] + pA_L[i] * 0.8;
+    mixR[i] = pO_R[i] + pG_R[i] + pA_R[i] * 0.8;
+  }
+  [mixL, mixR] = normalizeIfClipping([mixL, mixR]);
+  addLayer('combined_mix_3layers.wav', 'Mezcla combinada (3 capas)', 'Original + ghost + atmosphere, normalizado', mixL, mixR, sr, true);
+  log('Mix combinado listo', 'ok');
+
+  log('Listo.', 'ok');
+  layersSection.classList.remove('hidden');
+}
+
+function addLayer(filename, label, desc, L, R, sr, isMix) {
+  const blob = encodeWav(L, R, sr);
+  const url = URL.createObjectURL(blob);
+  generatedFiles.push({ name: filename, blob, url, label });
+
+  const row = document.createElement('div');
+  row.className = 'layer' + (isMix ? ' mix' : '');
+  row.innerHTML = `
+    <div class="layer-top">
+      <div>
+        <div class="layer-name">${label}</div>
+        <div class="layer-desc">${desc}</div>
+      </div>
+      <div class="layer-actions">
+        <a class="dl" href="${url}" download="${filename}">descargar .wav</a>
+      </div>
+    </div>
+    <audio controls src="${url}"></audio>
+  `;
+  layersList.appendChild(row);
+}
+
+downloadAllBtn.addEventListener('click', async () => {
+  if (!generatedFiles.length) return;
+  downloadAllBtn.disabled = true;
+  downloadAllBtn.textContent = 'armando .zip...';
+  try {
+    const zip = new JSZip();
+    for (const f of generatedFiles) zip.file(f.name, f.blob);
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ray_of_light_output.zip';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } finally {
+    downloadAllBtn.disabled = false;
+    downloadAllBtn.textContent = 'descargar todo (.zip)';
+  }
+});
+</script>
+</body>
+</html>
